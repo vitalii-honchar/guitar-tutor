@@ -5,9 +5,16 @@ Guidance for Claude Code and other LLM agents working on this repo.
 ## What this project is
 
 **Guitar Tutor** — a macOS terminal app that listens to acoustic-guitar audio through
-the default input device and gives realtime feedback. v1 does **free-play chord
-recognition** (detects whichever of 9 open chords you're playing). The long-term
-goal is song-guided practice with chord + rhythm + tuning feedback.
+the default input device and gives realtime feedback across multiple TUI screens:
+
+- **Chord** (key `c`) — recognizes 9 open chords (chromagram + cosine template match).
+- **Tuner** (key `t`) — monophonic pitch → nearest standard-tuning string + cents.
+- **Fingerpicking** (key `f`) — per-pluck note + string/fret identification, for
+  arpeggio songs like *Nothing Else Matters*.
+
+The long-term goal is song-guided practice with chord + rhythm + pick-pattern
+feedback. The per-event streams coming off the bus (`chord`, `tune`, `pick`,
+`level`) are the raw material for that.
 
 ## Non-negotiables
 
@@ -45,11 +52,12 @@ src/guitar_tutor/
     event_bus.py     EventBus — typed async pub/sub, drops oldest when full
     registry.py      FEATURES list, register(), load_builtin_features()
   features/
-    chord/           chroma_cqt + cosine template match + hysteresis
-    level/           RMS/dBFS meter
-    tempo/           (v2 home — .gitkeep)
-    tuning/          (v2+ home)
-    song/            (v2+ home — SongCoach)
+    chord/           chromagram + cosine template match + hysteresis  (screen=main)
+    level/           RMS/dBFS meter                                    (screen=main)
+    tuner/           librosa.yin → cents off nearest open string       (screen=tuner)
+    picking/         onset + YIN → PickEvent(string, fret, note)       (screen=picking)
+    tempo/           (next — .gitkeep)
+    song/            (later — SongCoach, reads events off the bus)
   tui/app.py         TutorApp — builds layout by iterating FEATURES
   cli.py             subcommands: live | offline | devices | version
   main.py            → cli.main()
@@ -73,7 +81,7 @@ uv run guitar-tutor devices       # list CoreAudio inputs
 
 Run the full gate (`pytest && ruff check . && mypy src`) before committing.
 
-## Adding a new feature (v2 playbook)
+## Adding a new feature (playbook)
 
 Suppose you're adding **tempo**. Steps:
 
@@ -83,11 +91,17 @@ Suppose you're adding **tempo**. Steps:
    `name = "tempo"`, `hop_seconds`, and `analyze(window) -> TempoEvent | None`.
 3. `src/guitar_tutor/features/tempo/panel.py` — a `TempoPanel(Widget)` with
    `subscribes_to = ("tempo",)` and `update_from_event(ev)`.
-4. `src/guitar_tutor/features/tempo/__init__.py` — `register(FeatureSpec(...))`.
+4. `src/guitar_tutor/features/tempo/__init__.py` — `register(FeatureSpec(..., screen="tempo"))`
+   if it wants its own screen, or omit `screen=` to share the main screen.
 5. `src/guitar_tutor/core/registry.py::load_builtin_features` — add the import.
-6. Tests: `tests/test_tempo_analyzer.py` with synthesized metronome audio.
+6. If you introduced a new screen, add a `(screen_key, keybinding, label)` row
+   to `_SCREEN_BINDINGS` in `tui/app.py`. This is the **only** change allowed
+   in `tui/app.py`.
+7. Tests: `tests/test_tempo_analyzer.py` with synthesized metronome audio.
 
-Do **not** touch `tui/app.py` or any other feature's code.
+Do **not** touch any other feature's code. If you need data from another
+feature (e.g. a song coach wants chord + pick events), subscribe to those
+kinds on the bus — don't import across features.
 
 ## Testing conventions
 

@@ -3,17 +3,24 @@
 Realtime acoustic-guitar chord tutor for macOS. Listens through your MacBook's
 default input, tells you which open chord you're playing and how confident it is.
 
-**Status:** v1 — free-play chord detection in a TUI. Tempo, tuning, and
-song-guided practice are on the roadmap.
+**Status:** v1 — chord detection, tuner, and fingerpicking per-pluck
+identification in a multi-screen TUI. Tempo and song-guided practice are
+on the roadmap.
 
 ## What it detects (v1)
 
-9 open chords: **C, G, D, A, E, Am, Em, Dm, F**.
+Three screens in the TUI — switch with the keys shown below.
 
-Algorithm is pure DSP — chromagram (`librosa.chroma_cqt`) + cosine similarity
-against hand-built pitch-class templates, with hysteresis to kill flicker.
-No ML model, no training data. Fully interpretable: the chroma meter shows
-exactly which pitch classes the analyzer is hearing.
+| Screen | Key | What it does |
+|---|---|---|
+| Chord | `c` | Recognizes 9 open chords (C G D A E Am Em Dm F) via chromagram + cosine template match |
+| Tuner | `t` | Monophonic pitch → nearest standard-tuning string, cents deviation, ±50¢ meter |
+| Fingerpicking | `f` | Detects each pluck, identifies the note and which string/fret produced it — intended for songs like *Nothing Else Matters* |
+
+All detection is pure DSP (librosa + numpy). No ML model, no training data.
+The chroma meter, the cents meter, and the pluck sequence are all
+interpretable so future tutoring features can explain *why* a detection
+went one way or the other.
 
 ## Requirements
 
@@ -40,7 +47,7 @@ guitar-tutor devices                        # list CoreAudio input devices
 guitar-tutor version
 ```
 
-In the TUI: **q** to quit, **p** to pause listening.
+In the TUI: **c** chord · **t** tuner · **f** fingerpicking · **p** pause · **q** quit.
 
 ## Architecture
 
@@ -63,10 +70,12 @@ uv run mypy src           # strict type check
 
 ## Roadmap
 
-- **v2**: tempo / onset detection + metronome panel.
-- **v2+**: tuning (cents-from-target) side panel.
-- **v3**: song-guided practice — pick a song, app walks you through the
-  progression and tells you per-strum what went right/wrong.
+- **Next**: tempo / rhythm — detect strum onsets, compare against a target
+  BPM, show a metronome panel.
+- **After**: song-guided practice — pick a song (chord progression + pick
+  pattern), app walks you through it and tells you per-beat what went right
+  or wrong. The chord + picking + tuning events already flowing on the bus
+  are the raw material for this.
 
 ## License
 

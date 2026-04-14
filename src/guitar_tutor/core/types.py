@@ -47,6 +47,18 @@ class LevelEvent(AnalysisEvent):
 
 
 @dataclass(frozen=True)
+class PickEvent(AnalysisEvent):
+    """A single plucked note detected at an onset."""
+
+    kind: str = field(default="pick", init=False)
+    freq: float = 0.0              # detected fundamental, Hz
+    note: str = ""                 # musical note, e.g. "E4"
+    string_name: str = ""          # nearest guitar string, e.g. "e" (high E) in standard tuning
+    fret: int = 0                  # estimated fret number on that string (0 = open)
+    confidence: float = 0.0        # 0..1, rough reliability indicator
+
+
+@dataclass(frozen=True)
 class TuneEvent(AnalysisEvent):
     kind: str = field(default="tune", init=False)
     freq: float = 0.0              # detected fundamental, Hz; 0 = no pitch
