@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 
+import librosa
 import numpy as np
 
 from guitar_tutor.core.types import AnalysisEvent, AudioWindow, TuneEvent
@@ -74,7 +75,6 @@ class TunerAnalyzer:
 
     def _pitch(self, samples: np.ndarray) -> tuple[float, float]:
         """Return (freq_hz, clarity_0_1). 0.0 freq means no confident pitch."""
-        import librosa
         # YIN returns per-frame estimates; we take the median over the window
         # for stability on sustained notes.
         f0 = librosa.yin(

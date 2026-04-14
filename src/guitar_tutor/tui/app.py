@@ -1,9 +1,10 @@
-"""Textual app with two screens: main (chord) and tuner.
+"""Textual app with multiple screens driven by the feature registry.
 
-The app knows nothing about which features belong on which screen — it reads
-`FeatureSpec.screen` from the registry. Feature panels are built once and
-shared across both screens' analyzer pipeline (one pipeline + event bus for
-the whole app; screens just render a subset of the panels).
+The app has no feature-specific logic. Each `FeatureSpec` declares which
+screen hosts its panel (`screen="main" | "tuner" | "picking" | ...`); the
+app builds one `_FeatureScreen` per distinct screen name and mounts panels
+from the registry. A single event bus feeds all panels regardless of which
+screen is currently visible — analyzers never pause when you switch screens.
 """
 from __future__ import annotations
 
@@ -24,20 +25,21 @@ from guitar_tutor.core.event_bus import EventBus
 from guitar_tutor.core.pipeline import AnalysisPipeline
 from guitar_tutor.core.registry import FEATURES
 
+# Screen name → keyboard binding + human label. Add a line here when a new
+# feature introduces a new screen.
+_SCREEN_BINDINGS: tuple[tuple[str, str, str], ...] = (
+    ("main",    "c", "Chord"),
+    ("tuner",   "t", "Tuner"),
+    ("picking", "f", "Fingerpicking"),
+)
+
 
 class _FeatureScreen(Screen[None]):
-    """A screen that mounts the panels for one named screen group."""
+    """Mounts the panels for one named screen group."""
 
-    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
-        ("c", "switch('main')", "Chord"),
-        ("t", "switch('tuner')", "Tuner"),
-        ("p", "app.toggle_pause", "Pause"),
-        ("q", "app.quit", "Quit"),
-    ]
-
-    def __init__(self, screen_name: str, header_label: str) -> None:
+    def __init__(self, screen_key: str, header_label: str) -> None:
         super().__init__()
-        self._screen_name = screen_name
+        self._screen_key = screen_key
         self._header_label = header_label
 
     def compose(self) -> ComposeResult:
@@ -46,13 +48,8 @@ class _FeatureScreen(Screen[None]):
             yield Static(self._header_label, id="screen_label")
             app = self.app
             assert isinstance(app, TutorApp)
-            yield from app.panels_for_screen(self._screen_name)
+            yield from app.panels_for_screen(self._screen_key)
         yield Footer()
-
-    def action_switch(self, screen_name: str) -> None:
-        app = self.app
-        assert isinstance(app, TutorApp)
-        app.switch_to_screen(screen_name)
 
 
 class TutorApp(App[None]):
@@ -64,8 +61,7 @@ class TutorApp(App[None]):
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         ("q", "quit", "Quit"),
         ("p", "toggle_pause", "Pause"),
-        ("c", "switch_screen_name('main')", "Chord"),
-        ("t", "switch_screen_name('tuner')", "Tuner"),
+        *((key, f"goto('{name}')", label) for name, key, label in _SCREEN_BINDINGS),
     ]
 
     def __init__(self, source: Any, sample_rate: int, title: str) -> None:
@@ -77,7 +73,7 @@ class TutorApp(App[None]):
         self._paused = False
         self._tasks: list[asyncio.Task[None]] = []
 
-        # Build panels once per feature; screens reference them by screen name.
+        # Build each feature's panel once; screens hold references by screen key.
         self._panels_by_screen: dict[str, list[Widget]] = {}
         self._all_panels: list[Widget] = []
         for spec in FEATURES:
@@ -86,20 +82,23 @@ class TutorApp(App[None]):
             self._panels_by_screen.setdefault(spec.screen, []).append(panel)
             self._all_panels.append(panel)
 
-    def panels_for_screen(self, screen_name: str) -> list[Widget]:
-        return self._panels_by_screen.get(screen_name, [])
+    def panels_for_screen(self, screen_key: str) -> list[Widget]:
+        return self._panels_by_screen.get(screen_key, [])
 
     async def on_mount(self) -> None:
         self.title = "Guitar Tutor"
         self.sub_title = self._title
 
-        # Build and install screens by name.
         labels = {
-            "main": "Chord detection — press [b]t[/b] for tuner",
-            "tuner": "Tuner — press [b]c[/b] for chord detection",
+            name: f"{label} — other screens: "
+                  + " · ".join(f"[b]{k}[/b]={lbl}" for n, k, lbl in _SCREEN_BINDINGS if n != name)
+            for name, _, label in _SCREEN_BINDINGS
         }
         for name in self._panels_by_screen:
-            self.install_screen(_FeatureScreen(name, labels.get(name, name)), name=name)
+            self.install_screen(
+                _FeatureScreen(name, labels.get(name, name)),
+                name=name,
+            )
 
         default = "main" if "main" in self._panels_by_screen else next(iter(self._panels_by_screen))
         await self.push_screen(default)
@@ -124,6 +123,7 @@ class TutorApp(App[None]):
             update = getattr(panel, "update_from_event", None)
             if update is None:
                 continue
+            # A misbehaving panel must not kill the UI loop.
             with contextlib.suppress(Exception):
                 update(ev)
 
@@ -139,15 +139,11 @@ class TutorApp(App[None]):
         self._paused = not self._paused
         self.sub_title = f"{self._title}  [{'paused' if self._paused else 'live'}]"
 
-    def action_switch_screen_name(self, screen_name: str) -> None:
-        self.switch_to_screen(screen_name)
-
-    def switch_to_screen(self, screen_name: str) -> None:
+    def action_goto(self, screen_name: str) -> None:
         if screen_name not in self._panels_by_screen:
             return
         if self.screen_stack and self.screen.name == screen_name:
             return
-        # switch_screen replaces the current screen without growing the stack.
         self.switch_screen(screen_name)
 
     async def on_unmount(self) -> None:

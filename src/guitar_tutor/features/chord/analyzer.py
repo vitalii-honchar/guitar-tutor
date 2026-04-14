@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import deque
 
+import librosa
 import numpy as np
 
 from guitar_tutor.core.types import AnalysisEvent, AudioWindow, ChordEvent
@@ -36,7 +37,6 @@ class ChordAnalyzer:
         self._committed: str | None = None
 
     def _chroma(self, samples: np.ndarray) -> np.ndarray:
-        import librosa
         c = librosa.feature.chroma_cqt(
             y=samples,
             sr=self.sample_rate,
