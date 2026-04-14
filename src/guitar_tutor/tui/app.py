@@ -31,6 +31,8 @@ _SCREEN_BINDINGS: tuple[tuple[str, str, str], ...] = (
     ("main",    "c", "Chord"),
     ("tuner",   "t", "Tuner"),
     ("picking", "f", "Fingerpicking"),
+    ("tempo",   "r", "Rhythm"),
+    ("melody",  "m", "Melody"),
 )
 
 

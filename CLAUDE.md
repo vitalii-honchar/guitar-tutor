@@ -11,10 +11,12 @@ the default input device and gives realtime feedback across multiple TUI screens
 - **Tuner** (key `t`) — monophonic pitch → nearest standard-tuning string + cents.
 - **Fingerpicking** (key `f`) — per-pluck note + string/fret identification, for
   arpeggio songs like *Nothing Else Matters*.
+- **Rhythm** (key `r`) — rolling BPM from inter-onset intervals, steadiness, drift.
+- **Melody** (key `m`) — continuous pitch contour over the last ~6 s with direction.
 
 The long-term goal is song-guided practice with chord + rhythm + pick-pattern
 feedback. The per-event streams coming off the bus (`chord`, `tune`, `pick`,
-`level`) are the raw material for that.
+`tempo`, `melody`, `level`) are the raw material for that.
 
 ## Non-negotiables
 
@@ -56,7 +58,8 @@ src/guitar_tutor/
     level/           RMS/dBFS meter                                    (screen=main)
     tuner/           librosa.yin → cents off nearest open string       (screen=tuner)
     picking/         onset + YIN → PickEvent(string, fret, note)       (screen=picking)
-    tempo/           (next — .gitkeep)
+    tempo/           rolling onsets → BPM + steadiness + drift         (screen=tempo)
+    melody/          librosa.pyin → continuous pitch contour           (screen=melody)
     song/            (later — SongCoach, reads events off the bus)
   tui/app.py         TutorApp — builds layout by iterating FEATURES
   cli.py             subcommands: live | offline | devices | version

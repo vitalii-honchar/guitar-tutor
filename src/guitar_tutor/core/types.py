@@ -47,6 +47,32 @@ class LevelEvent(AnalysisEvent):
 
 
 @dataclass(frozen=True)
+class TempoEvent(AnalysisEvent):
+    """Current estimated tempo inferred from a rolling window of onsets."""
+
+    kind: str = field(default="tempo", init=False)
+    bpm: float = 0.0                          # 0 = no confident tempo
+    steadiness: float = 0.0                   # 0..1; higher = more metronome-like
+    onset_count: int = 0                      # onsets inside the analysis window
+    last_interval_ms: float = 0.0             # most recent inter-onset interval
+    recent_intervals_ms: tuple[float, ...] = ()  # last N inter-onset intervals (newest last)
+    drift: str = ""                           # "steady" | "rushing" | "dragging" | ""
+
+
+@dataclass(frozen=True)
+class MelodyEvent(AnalysisEvent):
+    """One frame of continuous monophonic pitch tracking."""
+
+    kind: str = field(default="melody", init=False)
+    freq: float = 0.0                         # 0 = no pitch this frame
+    note: str = ""                            # e.g. "G3"
+    cents: float = 0.0                        # cents off the nearest equal-tempered note
+    clarity: float = 0.0                      # 0..1 pyin voiced probability
+    contour: tuple[float, ...] = ()           # scrolling history of recent freqs (Hz), newest last
+    direction: str = ""                       # "ascending" | "descending" | "steady" | "silent"
+
+
+@dataclass(frozen=True)
 class PickEvent(AnalysisEvent):
     """A single plucked note detected at an onset."""
 

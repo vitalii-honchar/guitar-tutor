@@ -3,24 +3,26 @@
 Realtime acoustic-guitar chord tutor for macOS. Listens through your MacBook's
 default input, tells you which open chord you're playing and how confident it is.
 
-**Status:** v1 — chord detection, tuner, and fingerpicking per-pluck
-identification in a multi-screen TUI. Tempo and song-guided practice are
-on the roadmap.
+**Status:** multi-screen TUI with chord detection, tuner, fingerpicking
+per-pluck identification, tempo/rhythm analysis, and melody contour
+tracking. Song-guided practice is the next step.
 
-## What it detects (v1)
+## What it detects
 
-Three screens in the TUI — switch with the keys shown below.
+Five screens in the TUI — switch with the keys shown below.
 
 | Screen | Key | What it does |
 |---|---|---|
 | Chord | `c` | Recognizes 9 open chords (C G D A E Am Em Dm F) via chromagram + cosine template match |
 | Tuner | `t` | Monophonic pitch → nearest standard-tuning string, cents deviation, ±50¢ meter |
 | Fingerpicking | `f` | Detects each pluck, identifies the note and which string/fret produced it — intended for songs like *Nothing Else Matters* |
+| Rhythm | `r` | Live BPM from inter-onset intervals, steadiness score, rushing/dragging drift indicator |
+| Melody | `m` | Continuous pitch contour over the last ~6 s (ASCII sparkline) with current note + cents |
 
 All detection is pure DSP (librosa + numpy). No ML model, no training data.
-The chroma meter, the cents meter, and the pluck sequence are all
-interpretable so future tutoring features can explain *why* a detection
-went one way or the other.
+The chroma meter, the cents meter, the pluck sequence, the inter-onset
+intervals, and the pitch contour are all interpretable so future tutoring
+features can explain *why* a detection went one way or the other.
 
 ## Requirements
 
@@ -47,7 +49,7 @@ guitar-tutor devices                        # list CoreAudio input devices
 guitar-tutor version
 ```
 
-In the TUI: **c** chord · **t** tuner · **f** fingerpicking · **p** pause · **q** quit.
+In the TUI: **c** chord · **t** tuner · **f** fingerpicking · **r** rhythm · **m** melody · **p** pause · **q** quit.
 
 ## Architecture
 
@@ -70,12 +72,10 @@ uv run mypy src           # strict type check
 
 ## Roadmap
 
-- **Next**: tempo / rhythm — detect strum onsets, compare against a target
-  BPM, show a metronome panel.
-- **After**: song-guided practice — pick a song (chord progression + pick
-  pattern), app walks you through it and tells you per-beat what went right
-  or wrong. The chord + picking + tuning events already flowing on the bus
-  are the raw material for this.
+- **Next**: song-guided practice — pick a song (chord progression + pick
+  pattern + target tempo), app walks you through it and tells you
+  per-beat what went right or wrong. All the raw signals it needs —
+  chord, pick, tempo, melody — are already flowing on the event bus.
 
 ## License
 

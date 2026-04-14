@@ -33,5 +33,7 @@ def load_builtin_features() -> None:
     """Import side-effect: each feature module calls register() at import."""
     from guitar_tutor.features import chord as _chord  # noqa: F401
     from guitar_tutor.features import level as _level  # noqa: F401
+    from guitar_tutor.features import melody as _melody  # noqa: F401
     from guitar_tutor.features import picking as _picking  # noqa: F401
+    from guitar_tutor.features import tempo as _tempo  # noqa: F401
     from guitar_tutor.features import tuner as _tuner  # noqa: F401
