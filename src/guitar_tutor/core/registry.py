@@ -18,6 +18,7 @@ class FeatureSpec:
     make_analyzer: Callable[[int], FeatureAnalyzer]   # takes sample_rate
     make_panel: Callable[[], object]                # textual widget factory
     order: int = 100                                   # lower = rendered first
+    screen: str = "main"                               # which TUI screen hosts this panel
 
 
 FEATURES: list[FeatureSpec] = []
@@ -32,3 +33,4 @@ def load_builtin_features() -> None:
     """Import side-effect: each feature module calls register() at import."""
     from guitar_tutor.features import chord as _chord  # noqa: F401
     from guitar_tutor.features import level as _level  # noqa: F401
+    from guitar_tutor.features import tuner as _tuner  # noqa: F401

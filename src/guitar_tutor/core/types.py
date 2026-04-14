@@ -46,6 +46,18 @@ class LevelEvent(AnalysisEvent):
     clipping: bool = False
 
 
+@dataclass(frozen=True)
+class TuneEvent(AnalysisEvent):
+    kind: str = field(default="tune", init=False)
+    freq: float = 0.0              # detected fundamental, Hz; 0 = no pitch
+    note: str = ""                 # nearest musical note, e.g. "E2"
+    cents: float = 0.0             # cents off target_string (-50..+50)
+    target_string: str = ""        # nearest of 6 standard-tuning strings
+    target_freq: float = 0.0       # Hz of the target string
+    in_tune: bool = False          # True when |cents| < tolerance
+    clarity: float = 0.0           # pitch-detection confidence, [0, 1]
+
+
 @runtime_checkable
 class FeatureAnalyzer(Protocol):
     """A feature's DSP side. Pure: given a window, maybe emit an event."""
