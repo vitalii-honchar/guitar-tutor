@@ -60,6 +60,76 @@ def _cmd_offline(args: argparse.Namespace) -> int:
     return asyncio.run(run())
 
 
+def _cmd_debug(args: argparse.Namespace) -> int:
+    """Stream raw diagnostics to stdout. Use this when 'live' shows nothing."""
+    import numpy as np
+
+    from guitar_tutor.core.audio_source import LiveAudioSource
+    from guitar_tutor.features.chord.templates import PITCH_CLASSES, templates_matrix
+
+    names, tmpl = templates_matrix()
+    sr = args.sample_rate
+    window_size = int(sr * 0.75)
+    buf = np.zeros(window_size, dtype=np.float32)
+    filled = 0
+
+    source = LiveAudioSource(sample_rate=sr, blocksize=1024, device=args.device)
+    print(f"# device: {source.device_name}")
+    print(f"# sample_rate={sr} window={window_size} (~0.75s)")
+    print("# columns: t  peak  dBFS  top1=score top2=score top3=score  peak_pcs")
+    print("# (dBFS near -inf → no audio arriving; -60..-45 → too quiet; > -30 → good signal)")
+
+    last_print = -1e9
+    hop = args.hop
+
+    async def run() -> None:
+        nonlocal filled, last_print
+        with source:
+            import librosa
+            async for chunk in source.chunks():
+                s = chunk.samples
+                n = len(s)
+                if n >= window_size:
+                    buf[:] = s[-window_size:]
+                    filled = window_size
+                else:
+                    buf[:-n] = buf[n:]
+                    buf[-n:] = s
+                    filled = min(filled + n, window_size)
+
+                if chunk.timestamp - last_print < hop:
+                    continue
+                last_print = chunk.timestamp
+
+                peak = float(np.max(np.abs(buf)))
+                rms = float(np.sqrt(np.mean(buf ** 2) + 1e-12))
+                dbfs = 20.0 * np.log10(rms + 1e-9)
+
+                if filled < window_size or dbfs < -60.0:
+                    print(f"t={chunk.timestamp:6.2f}  peak={peak:.3f}  dBFS={dbfs:6.1f}  (no-signal)")
+                    continue
+
+                c = librosa.feature.chroma_cqt(y=buf, sr=sr, hop_length=1024, n_chroma=12)
+                chroma = c.mean(axis=1).astype(np.float32)
+                norm = chroma / (np.linalg.norm(chroma) + 1e-9)
+                sims = tmpl @ norm
+                order = np.argsort(sims)[::-1]
+                top = [(names[int(i)], float(sims[int(i)])) for i in order[:3]]
+
+                pc_order = np.argsort(chroma)[::-1][:4]
+                peak_pcs = " ".join(f"{PITCH_CLASSES[int(i)]}:{chroma[int(i)]:.2f}" for i in pc_order)
+
+                top_str = "  ".join(f"{name}={score:+.3f}" for name, score in top)
+                margin = top[0][1] - top[1][1]
+                print(
+                    f"t={chunk.timestamp:6.2f}  peak={peak:.3f}  dBFS={dbfs:6.1f}  "
+                    f"{top_str}  margin={margin:+.3f}  peak_pcs=[{peak_pcs}]"
+                )
+
+    asyncio.run(run())
+    return 0
+
+
 def _cmd_devices(_: argparse.Namespace) -> int:
     import sounddevice as sd
     print("Input devices:")
@@ -91,6 +161,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     dev = sub.add_parser("devices", help="List CoreAudio input devices.")
     dev.set_defaults(func=_cmd_devices)
+
+    dbg = sub.add_parser("debug", help="Stream raw diagnostics from the live mic (no TUI).")
+    dbg.add_argument("--sample-rate", type=int, default=44100)
+    dbg.add_argument("--device", default=None, help="CoreAudio device index or name.")
+    dbg.add_argument("--hop", type=float, default=0.25, help="Seconds between log lines.")
+    dbg.set_defaults(func=_cmd_debug)
 
     ver = sub.add_parser("version", help="Print version.")
     ver.set_defaults(func=_cmd_version)
