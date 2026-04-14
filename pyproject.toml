@@ -1,0 +1,77 @@
+[project]
+name = "guitar-tutor"
+version = "0.1.0"
+description = "Realtime acoustic-guitar chord tutor (TUI, macOS)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "sounddevice>=0.4.6 ; sys_platform == 'darwin'",
+    "soundfile>=0.12",
+    "librosa>=0.10",
+    "textual>=0.82",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "mypy>=1.11",
+]
+
+[project.scripts]
+guitar-tutor = "guitar_tutor.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/guitar_tutor"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = [
+    "ignore::UserWarning:librosa",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",      # pycodestyle + pyflakes
+    "I",                 # isort
+    "B",                 # bugbear
+    "UP",                # pyupgrade
+    "SIM",               # simplify
+    "C4",                # comprehensions
+    "RUF",               # ruff
+    "N",                 # naming
+    "TID",               # tidy imports
+    "PT",                # pytest style
+    "ARG",               # unused args
+]
+ignore = [
+    "E501",              # line length — handled by formatter
+    "B008",              # function calls in argument defaults (textual idiom)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ARG001"]   # pytest fixtures
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+packages = ["guitar_tutor"]
+namespace_packages = true
+explicit_package_bases = true
+warn_unused_ignores = true
+disallow_untyped_decorators = false
+# third-party libs without stubs
+[[tool.mypy.overrides]]
+module = ["sounddevice", "soundfile", "librosa", "librosa.*"]
+ignore_missing_imports = true
